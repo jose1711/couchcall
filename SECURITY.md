@@ -23,7 +23,10 @@ third-party protocol libraries were only spot-checked.
   sanitised file name.
 - Account identifiers, call IDs, numbers and URLs are removed from the log unless debug logging
   is switched on.
-- Names, history and pictures are deleted when a different account is linked.
+- Names, history and pictures are deleted when a different account is linked. Data from versions
+  which did not record the owner is kept only if a device is still linked at the upgrade.
+- A cached profile picture is deleted when WhatsApp says it was removed or is no longer shared
+  (checked once a day for shown contacts).
 - Binaries no longer contain local build paths.
 - The PC test client saved received video without being asked; now only with `-record`.
 

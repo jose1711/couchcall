@@ -5,9 +5,7 @@ package main
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"os"
@@ -56,6 +54,13 @@ func run(data string, debug bool) error {
 	if err != nil {
 		return err
 	}
+	account := ""
+	if device.ID != nil {
+		account = accountHash(device.ID.User)
+	}
+	// Before anything loads the caches. The app does the same for its own data.
+	adoptAccount(data, account)
+	event("account", map[string]any{"account": account})
 	store.DeviceProps.Os = proto.String("Couchcall")
 	if latest, err := whatsmeow.GetLatestVersion(ctx, nil); err == nil {
 		store.SetWAVersion(*latest)
@@ -88,7 +93,11 @@ func run(data string, debug bool) error {
 		missed.handle(ctx, wa, evt)
 		switch e := evt.(type) {
 		case *events.Connected:
-			event("ready", map[string]any{"account": accountOf(data, wa)})
+			linked := accountHash(wa.Store.GetJID().User)
+			if adoptAccount(data, linked) {
+				book.reset()
+			}
+			event("ready", map[string]any{"account": linked})
 			go book.send(ctx, wa)
 		case *events.Disconnected:
 			event("offline", nil)
@@ -196,22 +205,6 @@ func (c *core) handle(calls *meowcaller.Client, cmd command) {
 	if err != nil {
 		c.end(s, err.Error())
 	}
-}
-
-// accountOf identifies the linked account. When it differs from the previous one, cached
-// data of the old account is removed.
-func accountOf(data string, wa *whatsmeow.Client) string {
-	jid := wa.Store.GetJID()
-	sum := sha256.Sum256([]byte(jid.User))
-	account := hex.EncodeToString(sum[:8])
-	path := filepath.Join(data, "account")
-	old, err := os.ReadFile(path)
-	if err == nil && string(old) != account {
-		_ = os.RemoveAll(filepath.Join(data, "avatars"))
-		_ = os.Remove(filepath.Join(data, "callable.json"))
-	}
-	_ = os.WriteFile(path, []byte(account), 0o600)
-	return account
 }
 
 func displayName(ctx context.Context, wa *whatsmeow.Client, jid types.JID) string {

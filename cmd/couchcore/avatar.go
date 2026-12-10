@@ -24,9 +24,6 @@ const (
 // at a time, when the app asks.
 func avatars(ctx context.Context, wa *whatsmeow.Client, data string, requests <-chan string) {
 	dir := filepath.Join(data, "avatars")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return
-	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -45,7 +42,17 @@ func avatars(ctx context.Context, wa *whatsmeow.Client, data string, requests <-
 					continue
 				}
 			}
+			// The directory is removed when the account changes.
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				continue
+			}
 			if err := fetchAvatar(ctx, wa, jid, path); err != nil {
+				if pictureGone(err) {
+					// Removed or no longer shared with us: drop our copy and tell the app.
+					_ = os.Remove(path)
+					event("avatar", map[string]any{"id": id, "path": ""})
+					continue
+				}
 				fmt.Fprintln(logOutput, "contact picture:", err)
 				continue
 			}
@@ -66,6 +73,10 @@ func fetchAbout(ctx context.Context, wa *whatsmeow.Client, id string, jid types.
 		event("about", map[string]any{"id": id, "text": user.Status})
 		return
 	}
+}
+
+func pictureGone(err error) bool {
+	return errors.Is(err, whatsmeow.ErrProfilePictureNotSet) || errors.Is(err, whatsmeow.ErrProfilePictureUnauthorized)
 }
 
 // httpsClient refuses redirects away from HTTPS.

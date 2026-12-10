@@ -173,6 +173,9 @@ public class MainActivity extends Activity implements Core.Listener {
             case "qr":
                 showQr(e.optString("png"));
                 break;
+            case "account": // sent first, before connecting
+                claimData(e.optString("account"));
+                break;
             case "ready":
                 forgetOtherAccount(e.optString("account"));
                 ready = true;
@@ -255,25 +258,37 @@ public class MainActivity extends Activity implements Core.Listener {
         if (photo.exists() && !photo.renameTo(photoFile(to))) Log.w(TAG, "picture not moved");
     }
 
+    /**
+     * Data stored by older versions has no owner recorded. It belongs to the account linked now;
+     * without a linked account the owner is unknown and the data is removed.
+     */
+    private void claimData(String account) {
+        if (!prefs().getString("account", "").isEmpty()) return;
+        if (account.isEmpty()) forgetData();
+        else prefs().edit().putString("account", account).apply();
+    }
+
     /** Names, history and pictures belong to one account; another one must not see them. */
     private void forgetOtherAccount(String account) {
         if (account.isEmpty()) return;
         String previous = prefs().getString("account", "");
-        if (!previous.isEmpty() && !previous.equals(account)) {
-            prefs().edit().clear().apply();
-            File[] files = new File(getFilesDir(), "photos").listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    if (!file.delete()) Log.w(TAG, "picture not deleted");
-                }
-            }
-            contacts.clear();
-            avatars.clear();
-            photos.clear();
-            abouts.clear();
-            requested.clear();
-        }
+        if (!previous.isEmpty() && !previous.equals(account)) forgetData();
         prefs().edit().putString("account", account).apply();
+    }
+
+    private void forgetData() {
+        prefs().edit().clear().apply();
+        File[] files = new File(getFilesDir(), "photos").listFiles();
+        if (files != null) {
+            for (File file : files) {
+                if (!file.delete()) Log.w(TAG, "picture not deleted");
+            }
+        }
+        contacts.clear();
+        avatars.clear();
+        photos.clear();
+        abouts.clear();
+        requested.clear();
     }
 
     private String customName(String id, String fallback) {
@@ -290,6 +305,11 @@ public class MainActivity extends Activity implements Core.Listener {
     }
 
     private void loadAvatar(String id, String path) {
+        if (path.isEmpty()) { // removed or hidden by the contact
+            avatars.remove(id);
+            if (home != null) home.notifyDataSetChanged();
+            return;
+        }
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inSampleSize = 2;
         Bitmap bitmap = BitmapFactory.decodeFile(path, options);

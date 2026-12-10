@@ -46,6 +46,13 @@ func newAddressBook(data string) *addressBook {
 	return b
 }
 
+// reset forgets what was loaded for a previous account.
+func (b *addressBook) reset() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.known = map[string]registration{}
+}
+
 // send emits the list. It queries the server, so it must not be called from an event handler
 // directly (use a goroutine).
 func (b *addressBook) send(ctx context.Context, wa *whatsmeow.Client) {
