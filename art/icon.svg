@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" rx="40" fill="#10352f"/>
+  <rect x="34" y="62" width="132" height="78" rx="22" fill="#c97f22"/>
+  <rect x="16" y="98" width="38" height="66" rx="17" fill="#f2a541"/>
+  <rect x="146" y="98" width="38" height="66" rx="17" fill="#f2a541"/>
+  <rect x="44" y="124" width="112" height="40" rx="8" fill="#f2a541"/>
+  <rect x="46" y="124" width="108" height="14" rx="7" fill="#f9bd63"/>
+  <rect x="34" y="160" width="12" height="16" rx="4" fill="#c97f22"/>
+  <rect x="154" y="160" width="12" height="16" rx="4" fill="#c97f22"/>
+  <!-- handset, lounging on the seat -->
+  <path transform="translate(60 40) scale(3.5)" fill="#ffffff" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
+  <path d="M138 52 a22 22 0 0 1 20 20 M141 36 a38 38 0 0 1 33 33" stroke="#25d366" stroke-width="7" fill="none" stroke-linecap="round"/>
+</svg>

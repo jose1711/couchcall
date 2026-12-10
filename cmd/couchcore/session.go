@@ -110,7 +110,7 @@ func (c *core) end(s *session, reason string) {
 	c.mu.Unlock()
 	_ = s.Close()
 	if active {
-		event("ended", map[string]any{"reason": reason})
+		event("ended", map[string]any{"reason": string(redact([]byte(reason)))})
 	}
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -19,7 +20,8 @@ const (
 	avatarMaxBytes = 2 << 20
 )
 
-// avatars downloads pictures one at a time, when the app asks, and caches them in data/avatars.
+// avatars fetches the picture (cached in data/avatars) and the "about" text of one contact
+// at a time, when the app asks.
 func avatars(ctx context.Context, wa *whatsmeow.Client, data string, requests <-chan string) {
 	dir := filepath.Join(data, "avatars")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -34,6 +36,7 @@ func avatars(ctx context.Context, wa *whatsmeow.Client, data string, requests <-
 			if err != nil || strings.ContainsAny(jid.User, `/\.`) {
 				continue
 			}
+			fetchAbout(ctx, wa, id, jid)
 			path := filepath.Join(dir, jid.User+".jpg")
 			stat, err := os.Stat(path)
 			if err == nil {
@@ -43,13 +46,35 @@ func avatars(ctx context.Context, wa *whatsmeow.Client, data string, requests <-
 				}
 			}
 			if err := fetchAvatar(ctx, wa, jid, path); err != nil {
-				os.Stderr.WriteString("contact picture: " + err.Error() + "\n")
+				fmt.Fprintln(logOutput, "contact picture:", err)
 				continue
 			}
 			event("avatar", map[string]any{"id": id, "path": path})
 		}
 	}
 }
+
+func fetchAbout(ctx context.Context, wa *whatsmeow.Client, id string, jid types.JID) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	users, err := wa.GetUserInfo(ctx, []types.JID{jid})
+	if err != nil {
+		fmt.Fprintln(logOutput, "contact info:", err)
+		return
+	}
+	for _, user := range users {
+		event("about", map[string]any{"id": id, "text": user.Status})
+		return
+	}
+}
+
+// httpsClient refuses redirects away from HTTPS.
+var httpsClient = &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" || len(via) >= 10 {
+		return errors.New("redirect refused")
+	}
+	return nil
+}}
 
 func fetchAvatar(ctx context.Context, wa *whatsmeow.Client, jid types.JID, path string) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -70,7 +95,7 @@ func fetchAvatar(ctx context.Context, wa *whatsmeow.Client, jid types.JID, path 
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpsClient.Do(req)
 	if err != nil {
 		return err
 	}

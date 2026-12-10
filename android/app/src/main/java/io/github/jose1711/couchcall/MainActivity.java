@@ -9,10 +9,15 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.text.TextUtils;
+import android.text.format.DateUtils;
 import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
@@ -34,6 +39,7 @@ import java.io.IOException;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -61,6 +67,12 @@ public class MainActivity extends Activity implements Core.Listener {
     private final Map<String, Bitmap> avatars = new HashMap<>();
     private final Set<String> requested = new HashSet<>();
     private ArrayAdapter<Contact> home;
+    private final Map<String, String> abouts = new HashMap<>();
+    private CallHistory history;
+    // The current call, for the history.
+    private String callId, callName;
+    private boolean callIncoming, callAnswered, callElsewhere;
+    private long activeSince;
     // Pictures taken in the app take precedence over WhatsApp profile pictures.
     private final Map<String, Bitmap> photos = new HashMap<>();
     private PhotoCamera photoCamera;
@@ -86,6 +98,7 @@ public class MainActivity extends Activity implements Core.Listener {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        history = new CallHistory(prefs());
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(17, 27, 33));
         setContentView(root);
@@ -161,6 +174,7 @@ public class MainActivity extends Activity implements Core.Listener {
                 showQr(e.optString("png"));
                 break;
             case "ready":
+                forgetOtherAccount(e.optString("account"));
                 ready = true;
                 if (peer == null) showHome();
                 break;
@@ -174,10 +188,19 @@ public class MainActivity extends Activity implements Core.Listener {
             case "incoming":
                 showIncoming(e.optString("id"), e.optString("name"), e.optBoolean("video"));
                 break;
+            case "about":
+                abouts.put(e.optString("id"), e.optString("text"));
+                if (home != null) home.notifyDataSetChanged();
+                break;
+            case "missed":
+                history.missed(e.optString("id"), e.optString("name"), e.optLong("time"), e.optBoolean("video"));
+                if (ready && peer == null && !choosing) showHome();
+                break;
             case "avatar":
                 loadAvatar(e.optString("id"), e.optString("path"));
                 break;
             case "active":
+                if (activeSince == 0) activeSince = SystemClock.elapsedRealtime();
                 if (status != null && peer != null) status.setText(peer);
                 break;
             case "keyframe":
@@ -190,6 +213,7 @@ public class MainActivity extends Activity implements Core.Listener {
                 break;
             case "ended":
                 Log.i(TAG, "call ended " + e.optString("reason"));
+                callElsewhere = e.optString("reason").contains("accepted_elsewhere");
                 endCall();
                 showHome();
                 break;
@@ -206,10 +230,50 @@ public class MainActivity extends Activity implements Core.Listener {
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject c = list.optJSONObject(i);
             String id = c.optString("id"), name = c.optString("name");
+            migrate(c.optString("pn"), id);
             contacts.add(new Contact(id, name, customName(id, name)));
             loadPhoto(id);
         }
         sortContacts();
+    }
+
+    /** A contact first known by phone number can later get its LID; keep what was set for it. */
+    private void migrate(String from, String to) {
+        if (from.isEmpty() || from.equals(to)) return;
+        SharedPreferences.Editor editor = prefs().edit();
+        Set<String> shown = shown();
+        if (shown.remove(from)) {
+            shown.add(to);
+            editor.putStringSet("shown", shown);
+        }
+        for (String key : new String[]{"name:", "log:"}) {
+            String value = prefs().getString(key + from, null);
+            if (value != null) editor.putString(key + to, value).remove(key + from);
+        }
+        editor.apply();
+        File photo = photoFile(from);
+        if (photo.exists() && !photo.renameTo(photoFile(to))) Log.w(TAG, "picture not moved");
+    }
+
+    /** Names, history and pictures belong to one account; another one must not see them. */
+    private void forgetOtherAccount(String account) {
+        if (account.isEmpty()) return;
+        String previous = prefs().getString("account", "");
+        if (!previous.isEmpty() && !previous.equals(account)) {
+            prefs().edit().clear().apply();
+            File[] files = new File(getFilesDir(), "photos").listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (!file.delete()) Log.w(TAG, "picture not deleted");
+                }
+            }
+            contacts.clear();
+            avatars.clear();
+            photos.clear();
+            abouts.clear();
+            requested.clear();
+        }
+        prefs().edit().putString("account", account).apply();
     }
 
     private String customName(String id, String fallback) {
@@ -303,47 +367,130 @@ public class MainActivity extends Activity implements Core.Listener {
         show(column);
     }
 
-    /** Home screen with the selected contacts only. Opens the selection when nothing is selected. */
+    /**
+     * Home screen: the selected contacts, plus anyone with an unseen missed call. The most
+     * recently called ones come first. Opens the selection when nothing is selected.
+     */
     private void showHome() {
         status = null;
         choosing = false;
         Set<String> shown = shown();
         List<Contact> rows = new ArrayList<>();
-        for (Contact c : contacts) if (shown.contains(c.id)) rows.add(c);
-        if (rows.isEmpty() && !contacts.isEmpty()) {
+        Set<String> known = new HashSet<>();
+        for (Contact c : contacts) {
+            known.add(c.id);
+            if (shown.contains(c.id) || history.unseenMissed(c.id)) rows.add(c);
+        }
+        for (String id : history.unseenIds()) {
+            if (!known.contains(id)) {
+                CallHistory.Entry entry = history.get(id);
+                String name = entry.name.isEmpty() ? getString(R.string.unknown) : entry.name;
+                rows.add(new Contact(id, name, customName(id, name)));
+            }
+        }
+        if (shown.isEmpty() && !contacts.isEmpty() && rows.isEmpty()) {
             showSelection();
             return;
         }
+        // Stable sort: contacts never called stay in alphabetical order.
+        rows.sort((a, b) -> Long.compare(history.time(b.id), history.time(a.id)));
         LinearLayout column = column();
-        column.addView(text(getString(R.string.who_to_call), 28));
+        column.addView(text(getString(R.string.who_to_call), 22));
         if (rows.isEmpty()) {
-            column.addView(text(getString(R.string.waiting_contacts), 20));
+            column.addView(text(getString(R.string.waiting_contacts), 18));
             show(column);
             return;
         }
         ListView list = new ListView(this);
-        home = new ArrayAdapter<Contact>(this, android.R.layout.simple_list_item_1, rows) {
+        list.setDivider(null);
+        list.setDividerHeight(8);
+        StateListDrawable selector = new StateListDrawable();
+        // A frame, so that the picture of the focused row keeps its colours.
+        GradientDrawable frame = card(Color.TRANSPARENT);
+        frame.setStroke(6, Color.rgb(37, 211, 102));
+        selector.addState(new int[]{android.R.attr.state_focused}, frame);
+        selector.addState(new int[]{}, card(Color.TRANSPARENT));
+        list.setSelector(selector);
+        list.setDrawSelectorOnTop(true);
+        ArrayAdapter<Contact> adapter = new ArrayAdapter<Contact>(this, android.R.layout.simple_list_item_1, rows) {
             @Override public View getView(int position, View old, android.view.ViewGroup parent) {
-                Contact c = rows.get(position);
-                LinearLayout row = new LinearLayout(MainActivity.this);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(24, 16, 24, 16);
-                row.addView(avatar(c.id, 144));
-                TextView name = text(c.name, 34);
-                name.setPadding(40, 0, 0, 0);
-                row.addView(name);
-                return row;
+                return contactRow(rows.get(position));
             }
         };
-        list.setAdapter(home);
-        ArrayAdapter<Contact> adapter = home;
+        list.setAdapter(adapter);
         for (Contact c : rows) requestAvatar(c.id);
         list.setOnItemClickListener((parent, view, position, id) -> choose(rows.get(position)));
-        column.addView(list, new LinearLayout.LayoutParams(900, 0, 1));
-        column.addView(button(getString(R.string.choose_contacts), v -> showSelection()), new LinearLayout.LayoutParams(480, -2));
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(1000, 0, 1);
+        size.setMargins(0, 24, 0, 16);
+        column.addView(list, size);
+        Button select = button(getString(R.string.choose_contacts), v -> showSelection());
+        select.setTextSize(16);
+        column.addView(select, new LinearLayout.LayoutParams(360, -2));
         show(column);
         home = adapter;
         list.requestFocus();
+    }
+
+    private GradientDrawable card(int color) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(24);
+        shape.setColor(color);
+        return shape;
+    }
+
+    /** Picture, name, the last call and the "about" text. */
+    private View contactRow(Contact c) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(28, 16, 28, 16);
+        row.setBackground(card(Color.rgb(31, 44, 51)));
+        row.addView(avatar(c.id, 112));
+        LinearLayout lines = new LinearLayout(this);
+        lines.setOrientation(LinearLayout.VERTICAL);
+        lines.setPadding(32, 0, 0, 0);
+        lines.addView(line(c.name, 24, Color.WHITE));
+        CallHistory.Entry last = history.get(c.id);
+        if (last != null) {
+            lines.addView(line(describe(last), 15,
+                    last.unseen ? Color.rgb(255, 110, 110) : Color.rgb(134, 150, 160)));
+        }
+        String about = abouts.get(c.id);
+        if (about != null && !about.isEmpty()) {
+            TextView view = line(about, 14, Color.rgb(134, 150, 160));
+            view.setTypeface(null, Typeface.ITALIC);
+            lines.addView(view);
+        }
+        row.addView(lines, new LinearLayout.LayoutParams(0, -2, 1));
+        return row;
+    }
+
+    private TextView line(String value, float size, int color) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setSingleLine();
+        view.setEllipsize(TextUtils.TruncateAt.END);
+        return view;
+    }
+
+    /** For example "↙ Missed video call · today 14:20" or "↗ Voice call · yesterday 9:05 · 3:12". */
+    private String describe(CallHistory.Entry e) {
+        int kind;
+        if (e.missed) kind = e.video ? R.string.missed_video : R.string.missed_voice;
+        else kind = e.video ? R.string.video_call : R.string.voice_call;
+        String text = (e.incoming ? "↙ " : "↗ ") + getString(kind) + " · " + when(e.time);
+        if (e.seconds > 0) text += " · " + DateUtils.formatElapsedTime(e.seconds);
+        else if (!e.incoming) text += " · " + getString(R.string.not_answered);
+        return text;
+    }
+
+    private String when(long time) {
+        String clock = android.text.format.DateFormat.getTimeFormat(this).format(new Date(time));
+        if (DateUtils.isToday(time)) return getString(R.string.today, clock);
+        if (DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS)) return getString(R.string.yesterday, clock);
+        return DateUtils.formatDateTime(this, time, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_NO_YEAR
+                | DateUtils.FORMAT_NUMERIC_DATE) + " " + clock;
     }
 
     private void showSelection() {
@@ -389,6 +536,8 @@ public class MainActivity extends Activity implements Core.Listener {
     }
 
     private void choose(Contact c) {
+        history.seen(c.id);
+        if (home != null) home.notifyDataSetChanged();
         List<String> items = new ArrayList<>(Arrays.asList(
                 getString(R.string.video_call), getString(R.string.voice_call),
                 getString(R.string.rename), getString(R.string.take_photo)));
@@ -412,6 +561,7 @@ public class MainActivity extends Activity implements Core.Listener {
                     if (core == null || peer != null) return;
                     peer = c.name;
                     video = which == 0;
+                    startHistory(c.id, c.name, false);
                     core.command("call", c.id, video);
                     showCall(getString(R.string.calling, c.name));
                 })
@@ -515,18 +665,23 @@ public class MainActivity extends Activity implements Core.Listener {
         requestAvatar(id);
         peer = name;
         video = withVideo;
+        startHistory(id, name, true);
         LinearLayout column = column();
         column.setGravity(Gravity.CENTER);
         column.addView(avatar(id, 320));
         column.addView(text(name, 48));
         column.addView(text(getString(withVideo ? R.string.incoming_video : R.string.incoming_voice), 24));
         Button answer = button(getString(R.string.answer), v -> {
+            callAnswered = true;
             stopRinging();
             showCall(name);
             core.command("answer", "", false);
         });
         column.addView(answer, new LinearLayout.LayoutParams(480, -2));
-        column.addView(button(getString(R.string.decline), v -> core.command("reject", "", false)),
+        column.addView(button(getString(R.string.decline), v -> {
+                    callAnswered = true; // seen and declined, not missed
+                    core.command("reject", "", false);
+                }),
                 new LinearLayout.LayoutParams(480, -2));
         show(column);
         answer.requestFocus();
@@ -598,7 +753,27 @@ public class MainActivity extends Activity implements Core.Listener {
         remote.setRotation(-orientation * 90);
     }
 
+    private void startHistory(String id, String name, boolean incoming) {
+        callId = id;
+        callName = name;
+        callIncoming = incoming;
+        callAnswered = callElsewhere = false;
+        activeSince = 0;
+    }
+
+    private void saveHistory() {
+        // A call picked up on another device is not our business.
+        if (callId == null || callElsewhere) {
+            callId = null;
+            return;
+        }
+        long seconds = activeSince == 0 ? 0 : (SystemClock.elapsedRealtime() - activeSince) / 1000;
+        history.add(callId, callName, callIncoming, video, seconds, callIncoming && !callAnswered);
+        callId = null;
+    }
+
     private void endCall() {
+        saveHistory();
         stopRinging();
         CallAudio a = audio;
         VideoIn in = videoIn;

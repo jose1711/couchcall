@@ -29,4 +29,9 @@
     <string name="decline">Decline</string>
     <string name="hang_up">Hang up</string>
     <string name="unknown">Unknown</string>
+    <string name="missed_video">Missed video call</string>
+    <string name="missed_voice">Missed call</string>
+    <string name="not_answered">no answer</string>
+    <string name="today">today %s</string>
+    <string name="yesterday">yesterday %s</string>
 </resources>

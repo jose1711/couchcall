@@ -29,4 +29,9 @@
     <string name="decline">Odmietnuť</string>
     <string name="hang_up">Zložiť</string>
     <string name="unknown">Neznámy</string>
+    <string name="missed_video">Zmeškaný videohovor</string>
+    <string name="missed_voice">Zmeškaný hovor</string>
+    <string name="not_answered">bez odpovede</string>
+    <string name="today">dnes %s</string>
+    <string name="yesterday">včera %s</string>
 </resources>

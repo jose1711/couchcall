@@ -14,8 +14,8 @@ android {
         applicationId = local.getProperty('applicationId', 'io.github.jose1711.couchcall')
         minSdk = 29
         targetSdk = 34
-        versionCode = 12
-        versionName = '1.0'
+        versionCode = 18
+        versionName = '1.4'
     }
     buildTypes {
         release { signingConfig = signingConfigs.debug }

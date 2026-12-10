@@ -5,13 +5,13 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
-	"sort"
-	"strings"
 	"time"
 
 	"github.com/polymorfa/hypermeow"
@@ -31,11 +31,6 @@ type command struct {
 	Cmd   string `json:"cmd"`
 	ID    string `json:"id"`
 	Video bool   `json:"video"`
-}
-
-type contact struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
 }
 
 func main() {
@@ -70,8 +65,9 @@ func run(data string, debug bool) error {
 	level := zerolog.InfoLevel
 	if debug {
 		level = zerolog.DebugLevel
+		logOutput = os.Stderr
 	}
-	logger := zerolog.New(os.Stderr).Level(level)
+	logger := zerolog.New(logOutput).Level(level)
 	wa := whatsmeow.NewClient(device, waLog.Noop)
 	calls := meowcaller.NewClient(wa, meowcaller.WithLogger(logger))
 	c := &core{ctx: ctx, avatarRequests: make(chan string, 64)}
@@ -79,20 +75,25 @@ func run(data string, debug bool) error {
 
 	calls.OnIncomingCall(func(call *meowcaller.Call) {
 		if c.adopt(call) == nil {
+			// Busy: reject, but let the user know somebody tried.
+			reportMissed(ctx, wa, call.Peer(), time.Now(), call.IsVideo())
 			_ = call.Reject()
 			return
 		}
 		event("incoming", map[string]any{"id": call.Peer().ToNonAD().String(), "name": displayName(ctx, wa, call.Peer()), "video": call.IsVideo()})
 	})
+	var missed missedCalls
+	book := newAddressBook(data)
 	wa.AddEventHandler(func(evt any) {
+		missed.handle(ctx, wa, evt)
 		switch e := evt.(type) {
 		case *events.Connected:
-			event("ready", nil)
-			sendContacts(ctx, wa)
+			event("ready", map[string]any{"account": accountOf(data, wa)})
+			go book.send(ctx, wa)
 		case *events.Disconnected:
 			event("offline", nil)
 		case *events.AppStateSyncComplete:
-			sendContacts(ctx, wa)
+			go book.send(ctx, wa)
 		case *events.LoggedOut:
 			event("fatal", map[string]any{"code": "logged_out", "message": e.Reason.String()})
 			os.Exit(1)
@@ -164,7 +165,7 @@ func (c *core) handle(calls *meowcaller.Client, cmd command) {
 		}
 		call, err := calls.CallWithOptions(c.ctx, cmd.ID, meowcaller.CallOptions{Video: cmd.Video})
 		if err != nil {
-			event("ended", map[string]any{"reason": err.Error()})
+			event("ended", map[string]any{"reason": string(redact([]byte(err.Error())))})
 			return
 		}
 		c.adopt(call)
@@ -197,6 +198,22 @@ func (c *core) handle(calls *meowcaller.Client, cmd command) {
 	}
 }
 
+// accountOf identifies the linked account. When it differs from the previous one, cached
+// data of the old account is removed.
+func accountOf(data string, wa *whatsmeow.Client) string {
+	jid := wa.Store.GetJID()
+	sum := sha256.Sum256([]byte(jid.User))
+	account := hex.EncodeToString(sum[:8])
+	path := filepath.Join(data, "account")
+	old, err := os.ReadFile(path)
+	if err == nil && string(old) != account {
+		_ = os.RemoveAll(filepath.Join(data, "avatars"))
+		_ = os.Remove(filepath.Join(data, "callable.json"))
+	}
+	_ = os.WriteFile(path, []byte(account), 0o600)
+	return account
+}
+
 func displayName(ctx context.Context, wa *whatsmeow.Client, jid types.JID) string {
 	jid = jid.ToNonAD()
 	if jid.Server == types.HiddenUserServer {
@@ -222,27 +239,4 @@ func contactName(info types.ContactInfo) string {
 		}
 	}
 	return ""
-}
-
-// sendContacts sends the app the address book contacts (those with a saved name).
-func sendContacts(ctx context.Context, wa *whatsmeow.Client) {
-	all, err := wa.Store.Contacts.GetAllContacts(ctx)
-	if err != nil {
-		return
-	}
-	list := []contact{}
-	for jid, info := range all {
-		if info.FullName == "" || (jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer) {
-			continue
-		}
-		target := jid
-		if jid.Server == types.DefaultUserServer {
-			if lid, err := wa.Store.LIDs.GetLIDForPN(ctx, jid); err == nil && !lid.IsEmpty() {
-				target = lid
-			}
-		}
-		list = append(list, contact{ID: target.String(), Name: info.FullName})
-	}
-	sort.Slice(list, func(i, j int) bool { return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name) })
-	event("contacts", map[string]any{"list": list})
 }

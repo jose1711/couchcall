@@ -22,9 +22,13 @@ mkdir -p src
 tar -C src -xf dl/webrtc-audio-processing-2.1.tar.xz
 tar -C src -xf dl/abseil-cpp-20250814.1.tar.gz
 
+# __FILE__ must not leak the local paths (and user name) into the binaries.
+MAP="-ffile-prefix-map=$ROOT=. -ffile-prefix-map=$NDK=ndk"
+
 cmake -S src/abseil-cpp-20250814.1 -B build/absl -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=armeabi-v7a \
     -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static -DANDROID_ARM_NEON=ON -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS="$MAP" -DCMAKE_CXX_FLAGS="$MAP" \
     -DCMAKE_CXX_STANDARD=17 -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DABSL_PROPAGATE_CXX_STD=ON \
     -DABSL_BUILD_TESTING=OFF -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$PWD/prefix" -DCMAKE_INSTALL_LIBDIR=lib
 cmake --build build/absl
@@ -40,6 +44,10 @@ pkg-config = 'pkg-config'
 
 [properties]
 pkg_config_libdir = '$PWD/prefix/lib/pkgconfig'
+
+[built-in options]
+c_args = ['-ffile-prefix-map=$ROOT=.', '-ffile-prefix-map=$NDK=ndk']
+cpp_args = ['-ffile-prefix-map=$ROOT=.', '-ffile-prefix-map=$NDK=ndk']
 
 [host_machine]
 system = 'android'

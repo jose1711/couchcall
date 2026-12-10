@@ -7,7 +7,7 @@ ROOT=$PWD
 CXX=$TOOLS/armv7a-linux-androideabi29-clang++
 P=$ROOT/third_party/prefix
 [ -f "$P/lib/libwebrtc-audio-processing-2.a" ] || { echo "run native/deps.sh first" >&2; exit 1; }
-FLAGS="-std=c++17 -O2 -fPIC -static-libstdc++ -DWEBRTC_POSIX -DWEBRTC_ANDROID -DWEBRTC_LIBRARY_IMPL"
+FLAGS="-std=c++17 -O2 -fPIC -static-libstdc++ -ffile-prefix-map=$ROOT=. -ffile-prefix-map=$NDK=ndk -DWEBRTC_POSIX -DWEBRTC_ANDROID -DWEBRTC_LIBRARY_IMPL"
 CFLAGS=$(PKG_CONFIG_LIBDIR=$P/lib/pkgconfig pkg-config --cflags webrtc-audio-processing-2)
 LDLIBS=$(PKG_CONFIG_LIBDIR=$P/lib/pkgconfig pkg-config --static --libs webrtc-audio-processing-2)
 mkdir -p android/app/src/main/jniLibs/armeabi-v7a bin

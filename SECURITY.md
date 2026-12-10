@@ -19,7 +19,12 @@ third-party protocol libraries were only spot-checked.
 
 - Vulnerable dependency versions updated.
 - Core logging is `info` by default, verbose logging has to be switched on.
-- Contact pictures are fetched only over HTTPS, size limited, with a sanitised file name.
+- Contact pictures are fetched only over HTTPS (redirects included), size limited, with a
+  sanitised file name.
+- Account identifiers, call IDs, numbers and URLs are removed from the log unless debug logging
+  is switched on.
+- Names, history and pictures are deleted when a different account is linked.
+- Binaries no longer contain local build paths.
 - The PC test client saved received video without being asked; now only with `-record`.
 
 ## Known risks
@@ -28,7 +33,12 @@ third-party protocol libraries were only spot-checked.
 - **Device keys are stored unencrypted** in the app's private storage (`device.db`). Anyone with
   root on the TV, or physical access to an unlocked developer setup, can obtain them. Unlink the
   device in WhatsApp if the TV is sold or lost.
-- Contact names and pictures of the whole address book are synchronised to the TV by WhatsApp.
+- Contact names of the whole address book are synchronised to the TV by WhatsApp. To hide numbers
+  that cannot be called, **all saved numbers** are checked with the WhatsApp server (cached for a
+  week), not only the contacts chosen for the TV. Pictures and "about" texts are requested for the
+  shown contacts only.
+- After unlinking, data stays on the TV until another account is linked. Uninstall the app to
+  remove it.
 - Third-party code with full access to the linked account: `meowcaller` (young project, parts of
   its video path are marked unvalidated by its authors) and `hypermeow` (a fork of `whatsmeow`).
 - `meowcaller` skips certificate verification on the DTLS connection to media relays. Call media

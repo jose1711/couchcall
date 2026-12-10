@@ -1,7 +1,13 @@
 # Couchcall
 
-Voice and video calls on an Android TV, from the couch: pick a face with the remote and call.
+Voice and video calls on an Android TV, from the couch: pick a face with the TV remote and call.
 A native client for WhatsApp calls only, without a browser and without chatting.
+
+## Why
+
+Shortly after I bought my Sony BRAVIA, Google's video calling stopped working on it. My €200
+camera (BRAVIA CAM) was left sitting sadly on top of the TV, at most warning me that I was
+sitting too close. Couchcall gives it something to do again.
 
 > **Warning – read before using**
 >
@@ -16,10 +22,12 @@ A native client for WhatsApp calls only, without a browser and without chatting.
 
 ## Features
 
-- Video and voice calls, incoming and outgoing, controlled with a D-pad
+- Video and voice calls, incoming and outgoing
+- Everything works with the ordinary TV remote (arrows, OK, Back), no mouse or keyboard needed
 - Hardware H.264 encoding and decoding, rotation follows the peer's phone
 - Echo and noise cancellation (WebRTC AEC3), works with a USB camera/microphone and TV speakers
 - Show only chosen contacts, rename them locally, use their profile picture or take your own
+- Missed calls, last call (time, direction, duration), recently called first, the contact's "about" text
 - English UI, Slovak when the TV is set to Slovak
 
 ## Limitations
@@ -29,7 +37,7 @@ A native client for WhatsApp calls only, without a browser and without chatting.
   Letting the other side call you works.
 - No group calls, no chat.
 - Only 32-bit ARM (`armeabi-v7a`) is built. Tested on one TV: Sony BRAVIA (Android 12) with a
-  USB webcam. Your TV needs a camera and a microphone that Android exposes to apps.
+  Sony BRAVIA CAM. Your TV needs a camera and a microphone that Android exposes to apps.
 - Anyone who can call your number can make the TV ring.
 
 ## Building
