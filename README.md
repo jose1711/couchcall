@@ -9,6 +9,17 @@ Shortly after I bought my Sony BRAVIA, Google's video calling stopped working on
 camera (BRAVIA CAM) was left sitting sadly on top of the TV, at most warning me that I was
 sitting too close. Couchcall gives it something to do again.
 
+The first attempt was a stripped down Firefox (GeckoView) running WhatsApp Web, with the page
+reduced to calling only. The TV was not powerful enough for it – the browser decodes video in
+software and used up the memory – so the idea was dropped. Couchcall is a native app instead:
+video is encoded and decoded by the TV's hardware, and it is very light.
+
+| | Browser based attempt | Couchcall |
+|---|---|---|
+| APK | ~160 MB | ~12 MB |
+| Memory (measured on the BRAVIA) | ~1.4 GB | ~135 MB at start |
+| Video | software | hardware H.264 |
+
 > **Warning – read before using**
 >
 > - This is an **unofficial** client. It is not affiliated with, authorised or endorsed by WhatsApp
