@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+def local = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) localFile.withInputStream { local.load(it) }
+
+android {
+    namespace = 'io.github.jose1711.couchcall'
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    defaultConfig {
+        // Override with applicationId=... in local.properties, e.g. to keep an older installation.
+        applicationId = local.getProperty('applicationId', 'io.github.jose1711.couchcall')
+        minSdk = 29
+        targetSdk = 34
+        versionCode = 12
+        versionName = '1.0'
+    }
+    buildTypes {
+        release { signingConfig = signingConfigs.debug }
+    }
+    // The core (libcouchcore.so) is run as a process, so it has to be extracted to disk.
+    packaging { jniLibs { useLegacyPackaging = true } }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}

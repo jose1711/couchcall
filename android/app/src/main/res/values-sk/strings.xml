@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Couchcall</string>
+    <string name="connecting">Pripájam sa…</string>
+    <string name="core_failed">Jadro sa nepodarilo spustiť: %s</string>
+    <string name="connection_lost">Spojenie sa prerušilo, skúšam znova…</string>
+    <string name="waiting_network">Čakám na sieť…</string>
+    <string name="logged_out">Zariadenie bolo odhlásené: %s</string>
+    <string name="qr_hint">WhatsApp → Prepojené zariadenia → Prepojiť zariadenie</string>
+    <string name="who_to_call">Komu zavolať?</string>
+    <string name="waiting_contacts">Čakám na kontakty z telefónu…</string>
+    <string name="choose_contacts">Vybrať kontakty</string>
+    <string name="which_contacts">Ktoré kontakty zobrazovať?</string>
+    <string name="done">Hotovo</string>
+    <string name="video_call">Videohovor</string>
+    <string name="voice_call">Hlasový hovor</string>
+    <string name="rename">Premenovať</string>
+    <string name="take_photo">Odfotiť obrázok</string>
+    <string name="remove_photo">Zrušiť vlastnú fotku</string>
+    <string name="calling">Volám: %s</string>
+    <string name="photo_for">Fotka pre: %s</string>
+    <string name="shoot">Odfotiť</string>
+    <string name="name_for">Meno pre „%s“</string>
+    <string name="save">Uložiť</string>
+    <string name="cancel">Zrušiť</string>
+    <string name="incoming_video">Prichádzajúci videohovor</string>
+    <string name="incoming_voice">Prichádzajúci hovor</string>
+    <string name="answer">Prijať</string>
+    <string name="decline">Odmietnuť</string>
+    <string name="hang_up">Zložiť</string>
+    <string name="unknown">Neznámy</string>
+</resources>

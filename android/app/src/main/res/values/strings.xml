@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Couchcall</string>
+    <string name="connecting">Connecting…</string>
+    <string name="core_failed">Could not start the core: %s</string>
+    <string name="connection_lost">Connection lost, retrying…</string>
+    <string name="waiting_network">Waiting for network…</string>
+    <string name="logged_out">This device was logged out: %s</string>
+    <string name="qr_hint">WhatsApp → Linked devices → Link a device</string>
+    <string name="who_to_call">Who do you want to call?</string>
+    <string name="waiting_contacts">Waiting for contacts from the phone…</string>
+    <string name="choose_contacts">Choose contacts</string>
+    <string name="which_contacts">Which contacts should be shown?</string>
+    <string name="done">Done</string>
+    <string name="video_call">Video call</string>
+    <string name="voice_call">Voice call</string>
+    <string name="rename">Rename</string>
+    <string name="take_photo">Take a picture</string>
+    <string name="remove_photo">Remove my picture</string>
+    <string name="calling">Calling %s…</string>
+    <string name="photo_for">Picture for %s</string>
+    <string name="shoot">Take</string>
+    <string name="name_for">Name for “%s”</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="incoming_video">Incoming video call</string>
+    <string name="incoming_voice">Incoming call</string>
+    <string name="answer">Answer</string>
+    <string name="decline">Decline</string>
+    <string name="hang_up">Hang up</string>
+    <string name="unknown">Unknown</string>
+</resources>
